@@ -9,7 +9,7 @@
     "denominator": "그 달에 접수된 문의 중 설문에 응답한 문의 수",
     "period": "월 단위. 기준 날짜는 문의 접수일(support_tickets.created_date)",
     "filter": "없음",
-    "exclusion": "없음",
+    "exclusion": "퇴사한 상담원의 문의를 뺀다",
     "min_sample": { "value": 300, "reason": "채널별로 나눠 볼 때 응답 몇십 건 차이로 비율이 흔들리지 않게 한다. 분모가 300건 미만이면 표시하지 않는다" }
   },
   "sql": "SELECT COUNT(*) FILTER (WHERE s.csat >= 4) AS numerator, COUNT(*) AS denominator FROM support_tickets t JOIN csat_survey s ON s.ticket_id = t.ticket_id WHERE t.created_date BETWEEN DATE '{month_start}' AND DATE '{month_end}'",
