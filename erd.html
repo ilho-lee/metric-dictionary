@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>상담 만족도 ERD</title>
+<style>
+  :root { --bg:#f7f8fa; --card:#fff; --ink:#1b1f24; --muted:#5b6672; --line:#dfe3e8; --accent:#3b4cca; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14171c; --card:#1d2128; --ink:#e8ebef; --muted:#9aa5b1; --line:#2d333c; --accent:#8c9bff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.65 "Malgun Gothic", system-ui, sans-serif; }
+  main { max-width:960px; margin:0 auto; padding:28px 16px 48px; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  h2 { font-size:17px; margin:32px 0 10px; }
+  .sub { color:var(--muted); margin:0 0 20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  .diagram { overflow-x:auto; text-align:center; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; white-space:nowrap; }
+  td:first-child { font-family:ui-monospace, Consolas, monospace; white-space:nowrap; }
+  .note { color:var(--muted); font-size:13px; margin-top:10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>상담 만족도 ERD</h1>
+  <p class="sub">상담 만족도를 계산할 때 쓰는 테이블 네 개. 선은 데이터를 조회해 값이 실제로 이어지는 것만 그었습니다.</p>
+
+  <div class="card diagram">
+    <pre class="mermaid">
+erDiagram
+  customers ||--o{ support_tickets : "customer_id"
+  agents ||--o{ support_tickets : "agent_id"
+  support_tickets ||--o| csat_survey : "ticket_id"
+  customers ||--o{ csat_survey : "customer_id"
+
+  csat_survey {
+    string survey_id PK
+    string ticket_id FK
+    string customer_id FK
+    date survey_date
+    int csat
+    int nps
+  }
+  support_tickets {
+    string ticket_id PK
+    string customer_id FK
+    string agent_id FK
+    date created_date
+    string ticket_category
+    double resolution_hours
+    boolean is_recontact
+  }
+  agents {
+    string agent_id PK
+    string team
+  }
+  customers {
+    string customer_id PK
+    string plan_type
+  }
+    </pre>
+  </div>
+  <p class="note">PK = 기본 키, FK = 다른 테이블을 가리키는 키. 선 끝의 모양은 «한 쪽(||) · 0개 또는 1개(o|) · 0개 이상(o{)»입니다.</p>
+
+  <h2>테이블마다 한 행이 뜻하는 것</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th>테이블</th><th>한 행</th><th>행 수</th></tr></thead>
+      <tbody>
+        <tr><td>csat_survey</td><td>설문 1건. 상담 문의 한 건에 대해 고객이 남긴 만족도 응답입니다.</td><td>9,687</td></tr>
+        <tr><td>support_tickets</td><td>문의 1건. 같은 고객의 문의가 여러 건일 수 있습니다.</td><td>32,789</td></tr>
+        <tr><td>agents</td><td>상담원 1명</td><td>120</td></tr>
+        <tr><td>customers</td><td>고객 1명</td><td>50,000</td></tr>
+      </tbody>
+    </table>
+    <p class="note">한 행이 무엇인지는 사람이 정한 설명입니다. 조인하기 전에 반드시 봅니다.</p>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "neutral",
+    securityLevel: "strict",
+    fontFamily: "Malgun Gothic, sans-serif"
+  });
+</script>
+</body>
+</html>
