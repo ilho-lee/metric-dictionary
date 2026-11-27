@@ -6,6 +6,8 @@
 <title>지표 사전</title>
 <meta name="description" content="지표마다 정의서 한 장. 정의서대로 값을 계산하고, 버린 정의와 비교하고, 어느 테이블에서 왔는지 보여 줍니다.">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="dashboard.css">
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
 </head>
 <body>
 <main id="app">
@@ -24,11 +26,17 @@
   </header>
 
   <nav class="tabs" role="tablist">
-    <button role="tab" data-tab="cards" aria-selected="true">지표 카드</button>
+    <button role="tab" data-tab="dashboard" aria-selected="true">대시보드</button>
+    <button role="tab" data-tab="cards" aria-selected="false">지표 카드</button>
     <button role="tab" data-tab="lineage" aria-selected="false">계보</button>
   </nav>
 
-  <section id="tab-cards" class="panel">
+  <section id="tab-dashboard" class="panel">
+    <p class="small muted">월간 운영 회의에서 맨 먼저 여는 화면입니다. 숫자는 카드와 같은 정의서로 계산하고, 어느 지표를 올릴지는 <code>dashboard.json</code>에 적혀 있습니다.</p>
+    <div id="dash"></div>
+  </section>
+
+  <section id="tab-cards" class="panel" hidden>
     <div id="cards"></div>
   </section>
 

@@ -312,17 +312,97 @@ function renderLineage() {
 }
 
 // ── 시작 ─────────────────────────────────────────────
+// ── 대시보드 ─────────────────────────────────────────
+// 숫자는 카드와 같은 seriesOf() 결과를 쓴다. 여기서는 SQL을 새로 쓰지 않는다.
+// 어느 지표를 어디에 올릴지는 dashboard.json 의 id 목록이 정한다.
+let DASH = null;
+const DARK = window.matchMedia("(prefers-color-scheme: dark)").matches;
+
+function topCardHtml(id) {
+  const m = S.byId[id];
+  if (!m) return `<div class="dcard"><p class="muted">정의서 <code>${esc(id)}</code>가 metrics/index.json 에 없습니다.</p></div>`;
+  const s = S.series[id];
+  if (!s) return `<div class="dcard"><div class="dname"><b>${esc(m.name)}</b> <code class="dref">${esc(m.id)}</code></div><p class="muted">계산 중…</p></div>`;
+  const cur = s.months[S.month];
+  const i = MONTHS.indexOf(S.month);
+  const prev = i > 0 ? s.months[MONTHS[i - 1]] : null;
+  const u = unitOf(m);
+  let value;
+  if (s.error) value = `<span class="v none">계산 못 함</span>`;
+  else if (cur?.hidden) value = `<span class="v none">표시 안 함</span><span class="sub">분모 ${cur.den?.toLocaleString("ko-KR")} — 최소 표본 ${m.elements.min_sample.value.toLocaleString("ko-KR")} 미만</span>`;
+  else value = `<span class="v">${fmt(cur?.value, m)}<small>${esc(u)}</small></span>${cur?.den != null ? `<span class="sub">${cur.num.toLocaleString("ko-KR")} ÷ ${cur.den.toLocaleString("ko-KR")}</span>` : ""}`;
+
+  let delta = `<span class="delta none">전월 값 없음</span>`;
+  if (s.error) delta = "";
+  else if (i === 0) delta = `<span class="delta none">2025-01 — 비교할 전월 없음</span>`;
+  else if (cur && prev && cur.value != null && prev.value != null && !cur.hidden && !prev.hidden) {
+    const d = cur.value - prev.value;
+    const cls = d > 0 ? "up" : d < 0 ? "down" : "flat";
+    const du = u === "%" ? "%p" : u;
+    delta = `<span class="delta ${cls}">전월 대비 ${d > 0 ? "+" : ""}${fmt(d, m)}${esc(du)}</span>`;
+  }
+
+  const sql = m.kind === "derived"
+    ? `<p class="small muted">계산식 <code>${esc(m.formula)}</code> — ${Object.values(m.inputs || {}).map(x => esc(S.byId[x]?.name || x)).join(" · ")}</p>`
+    : `<details class="sql"><summary>SQL 보기</summary><pre>${esc(m.sql || "")}</pre></details>`;
+  return `<div class="dcard">
+    <div class="dname"><b>${esc(m.name)}</b> <code class="dref">${esc(m.id)}</code></div>
+    <div class="dval">${value}</div>
+    ${delta}
+    ${sql}
+  </div>`;
+}
+
+function trendHtml(id) {
+  const m = S.byId[id];
+  const head = m ? `<b>${esc(m.name)}</b> <code class="dref">${esc(m.id)}</code>` : `<code class="dref">${esc(id)}</code> — 정의서 없음`;
+  return `<div class="dtrend"><div class="dhead">${head}</div><div id="dplot-${esc(id)}" class="dplot"></div></div>`;
+}
+
+function drawTrend(id) {
+  const m = S.byId[id];
+  const s = S.series[id];
+  const el = document.getElementById(`dplot-${id}`);
+  if (!m || !s || !el || !window.Plotly) return;
+  const d = decimalsOf(m), u = unitOf(m), tf = `,.${d}f`;
+  const ys = MONTHS.map(mo => { const c = s.months[mo]; return c && !c.hidden && c.value != null ? c.value : null; });
+  const ink = DARK ? "#e8ebef" : "#1b1f24";
+  window.Plotly.react(el,
+    [{ x: MONTHS, y: ys, type: "scatter", mode: "lines+markers", connectgaps: false,
+       line: { color: "#3b4cca", width: 2.2 }, marker: { size: 6, color: "#3b4cca" },
+       hovertemplate: `%{x}: %{y:${tf}}${u}<extra></extra>` }],
+    { margin: { l: 64, r: 14, t: 10, b: 30 }, height: 220,
+      paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)", font: { color: ink },
+      xaxis: { tickmode: "array", tickvals: MONTHS, ticktext: MONTHS.map((_, k) => `${k + 1}월`), tickangle: 0, tickfont: { size: 10 }, fixedrange: true },
+      yaxis: { tickformat: tf, fixedrange: true, automargin: true, gridcolor: DARK ? "#2d333c" : "#e6e9ee" },
+      shapes: [{ type: "line", xref: "x", yref: "paper", x0: S.month, x1: S.month, y0: 0, y1: 1, line: { color: "#888", dash: "dot", width: 1 } }],
+      showlegend: false },
+    { displayModeBar: false, responsive: true });
+}
+
+function renderDashboard() {
+  const root = $("#dash");
+  if (!root) return;
+  if (!DASH) { root.innerHTML = `<p class="muted">dashboard.json 을 읽지 못했습니다.</p>`; return; }
+  root.innerHTML = `<div class="dtop">${(DASH.top || []).map(topCardHtml).join("")}</div>
+    <h3 class="dh">월별 추이 <span>2025-01 ~ 2025-12 · 점선은 기준월 ${esc(S.month)}</span></h3>
+    <div class="dtrends">${(DASH.trend || []).map(trendHtml).join("")}</div>
+    ${window.Plotly ? "" : `<p class="small muted">차트 라이브러리를 불러오지 못해 추이 그래프를 그리지 못했습니다. 위 숫자 카드는 그대로 나옵니다.</p>`}`;
+  if (window.Plotly) (DASH.trend || []).forEach(drawTrend);
+}
+
 document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
   document.querySelectorAll(".tabs button").forEach(x => x.setAttribute("aria-selected", String(x === b)));
-  $("#tab-cards").hidden = b.dataset.tab !== "cards";
-  $("#tab-lineage").hidden = b.dataset.tab !== "lineage";
+  for (const t of ["dashboard", "cards", "lineage"]) $(`#tab-${t}`).hidden = b.dataset.tab !== t;
+  if (b.dataset.tab === "dashboard") renderDashboard();
 }));
 $("#month").innerHTML = MONTHS.map(m => `<option value="${m}"${m === S.month ? " selected" : ""}>${m}</option>`).join("");
-$("#month").addEventListener("change", e => { S.month = e.target.value; renderCards(); });
+$("#month").addEventListener("change", e => { S.month = e.target.value; renderCards(); renderDashboard(); });
 
 (async () => {
   try {
     S.schema = await (await fetch("schema.json")).json();
+    try { DASH = await (await fetch("dashboard.json")).json(); } catch { DASH = null; }
     await loadMetrics();
     renderCards();
     $("#engine").textContent = "데이터 엔진 준비 중…";
@@ -332,6 +412,7 @@ $("#month").addEventListener("change", e => { S.month = e.target.value; renderCa
       $("#engine").textContent = `계산 중 — ${m.name} (${++done}/${S.metrics.length})`;
       await seriesOf(m.id);
       renderCards();
+      renderDashboard();
     }
     renderLineage();
     $("#engine").textContent = `준비됨 · 지표 ${S.metrics.length}개 · 불러온 테이블 ${S.loaded.size}개`;
