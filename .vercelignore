@@ -1,3 +1,5 @@
 tools/
 .claude/
 .mcp.json
+telco.db
+/csv/
